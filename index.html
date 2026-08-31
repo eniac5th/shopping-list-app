@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>쇼핑 리스트</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --muted: #86868b;
+    --accent: #007aff;
+    --danger: #ff3b30;
+    --border: #e5e5ea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+  .app {
+    width: 100%;
+    max-width: 480px;
+  }
+  h1 {
+    font-size: 24px;
+    margin: 0 0 16px;
+    text-align: center;
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .input-row input {
+    flex: 1;
+    padding: 12px 14px;
+    font-size: 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    outline: none;
+    background: var(--card);
+    color: var(--text);
+  }
+  .input-row input:focus {
+    border-color: var(--accent);
+  }
+  .input-row button {
+    padding: 12px 18px;
+    font-size: 16px;
+    border: none;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .input-row button:active {
+    opacity: 0.8;
+  }
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 8px;
+    padding: 0 2px;
+  }
+  .stats button {
+    background: none;
+    border: none;
+    color: var(--danger);
+    font-size: 13px;
+    cursor: pointer;
+    padding: 0;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--card);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  li:last-child {
+    border-bottom: none;
+  }
+  .checkbox {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    flex-shrink: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 13px;
+  }
+  li.checked .checkbox {
+    background: var(--accent);
+  }
+  .item-text {
+    flex: 1;
+    font-size: 16px;
+    word-break: break-word;
+    cursor: pointer;
+  }
+  li.checked .item-text {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .delete-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px 6px;
+  }
+  .delete-btn:hover {
+    color: var(--danger);
+  }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 40px 0;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🛒 쇼핑 리스트</h1>
+  <div class="input-row">
+    <input type="text" id="itemInput" placeholder="아이템 입력..." autofocus>
+    <button id="addBtn">추가</button>
+  </div>
+  <div class="stats">
+    <span id="statsText">0개 항목</span>
+    <button id="clearCheckedBtn">체크된 항목 삭제</button>
+  </div>
+  <ul id="list"></ul>
+  <div class="empty" id="emptyMsg" style="display:none;">아직 아이템이 없어요</div>
+</div>
+
+<script>
+const STORAGE_KEY = 'shopping-list-items';
+
+function loadItems() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveItems(items) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  } catch (e) {
+    // storage unavailable (e.g. private mode) - app still works in-memory
+  }
+}
+
+let items = loadItems();
+
+const listEl = document.getElementById('list');
+const inputEl = document.getElementById('itemInput');
+const addBtn = document.getElementById('addBtn');
+const statsText = document.getElementById('statsText');
+const emptyMsg = document.getElementById('emptyMsg');
+const clearCheckedBtn = document.getElementById('clearCheckedBtn');
+
+function render() {
+  listEl.innerHTML = '';
+  emptyMsg.style.display = items.length === 0 ? 'block' : 'none';
+
+  items.forEach(item => {
+    const li = document.createElement('li');
+    li.className = item.checked ? 'checked' : '';
+
+    const checkbox = document.createElement('div');
+    checkbox.className = 'checkbox';
+    checkbox.textContent = item.checked ? '✓' : '';
+    checkbox.addEventListener('click', () => toggleItem(item.id));
+
+    const textEl = document.createElement('span');
+    textEl.className = 'item-text';
+    textEl.textContent = item.text;
+    textEl.addEventListener('click', () => toggleItem(item.id));
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'delete-btn';
+    deleteBtn.textContent = '×';
+    deleteBtn.addEventListener('click', () => deleteItem(item.id));
+
+    li.appendChild(checkbox);
+    li.appendChild(textEl);
+    li.appendChild(deleteBtn);
+    listEl.appendChild(li);
+  });
+
+  const checkedCount = items.filter(i => i.checked).length;
+  statsText.textContent = `${items.length}개 항목 · ${checkedCount}개 완료`;
+}
+
+function addItem() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+  items.push({ id: Date.now() + Math.random(), text, checked: false });
+  inputEl.value = '';
+  saveItems(items);
+  render();
+  inputEl.focus();
+}
+
+function toggleItem(id) {
+  const item = items.find(i => i.id === id);
+  if (item) item.checked = !item.checked;
+  saveItems(items);
+  render();
+}
+
+function deleteItem(id) {
+  items = items.filter(i => i.id !== id);
+  saveItems(items);
+  render();
+}
+
+function clearChecked() {
+  items = items.filter(i => !i.checked);
+  saveItems(items);
+  render();
+}
+
+addBtn.addEventListener('click', addItem);
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing) addItem();
+});
+clearCheckedBtn.addEventListener('click', clearChecked);
+
+render();
+</script>
+</body>
+</html>
